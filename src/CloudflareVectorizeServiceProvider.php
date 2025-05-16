@@ -24,5 +24,13 @@ class CloudflareVectorizeServiceProvider extends ServiceProvider
                 new OpenAIEmbedder(config('vectorize.embedding_api_key'))
             );
         });
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                \CloudflareVectorize\Console\AddDocumentCommand::class,
+                \CloudflareVectorize\Console\DeleteDocumentCommand::class,
+                \CloudflareVectorize\Console\SearchDocumentCommand::class,
+            ]);
+        }
     }
 }
