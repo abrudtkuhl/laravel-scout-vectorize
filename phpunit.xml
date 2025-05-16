@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="tests/bootstrap.php" colors="true" backupGlobals="false" 
+         backupStaticAttributes="false" processIsolation="false"
+         stopOnFailure="false" executionOrder="random" failOnWarning="true" 
+         failOnRisky="true" failOnEmptyTestSuite="true" beStrictAboutOutputDuringTests="true">
+    <testsuites>
+        <testsuite name="Feature">
+            <directory suffix="Test.php">./tests/Feature</directory>
+        </testsuite>
+        <testsuite name="Unit">
+            <directory suffix="Test.php">./tests/Unit</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="CF_VECTORIZE_ACCOUNT_ID" value="test-account-id"/>
+        <env name="CF_VECTORIZE_INDEX_ID" value="test-index-id"/>
+        <env name="CF_VECTORIZE_TOKEN" value="test-api-token"/>
+        <env name="OPENAI_API_KEY" value="test-api-key"/>
+    </php>
+</phpunit>
