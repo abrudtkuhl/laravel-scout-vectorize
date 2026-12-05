@@ -1,6 +1,12 @@
-
 /vendor
 /node_modules
 /.idea
+/.vscode
 /.env
+/.env.*
+!.env.example
 .phpunit.result.cache
+.phpunit.cache
+phpunit.xml
+composer.lock
+.DS_Store

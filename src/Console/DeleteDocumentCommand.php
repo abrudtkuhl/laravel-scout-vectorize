@@ -2,32 +2,43 @@
 
 namespace CloudflareVectorize\Console;
 
+use CloudflareVectorize\CloudflareVectorizeClient;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
+use Throwable;
 
 class DeleteDocumentCommand extends Command
 {
-    protected $signature = 'vectorize:doc:delete {id : Document ID to delete}';
+    protected $signature = 'vectorize:doc:delete
+                            {id : The vector ID to delete}
+                            {--index= : The Vectorize index name}';
 
-    protected $description = 'Delete a document from a Cloudflare Vectorize index';
+    protected $description = 'Delete a vector from the Cloudflare Vectorize index';
+
+    public function __construct(protected CloudflareVectorizeClient $client)
+    {
+        parent::__construct();
+    }
 
     public function handle(): int
     {
-        $accountId = env('CLOUDFLARE_ACCOUNT_ID');
-        $token = env('CLOUDFLARE_API_TOKEN');
-        $index = env('VECTORIZE_INDEX');
-        $id = $this->argument('id');
+        try {
+            $client = $this->option('index')
+                ? $this->client->forIndex((string) $this->option('index'))
+                : $this->client;
 
-        $response = Http::withToken($token)->delete("https://api.cloudflare.com/client/v4/accounts/{$accountId}/vectorize/indexes/{$index}/documents", [
-            'document_ids' => [$id],
-        ]);
+            $result = $client->deleteVector((string) $this->argument('id'));
 
-        if ($response->successful()) {
-            $this->info("✅ Document $id deleted.");
-            return Command::SUCCESS;
+            $this->info(sprintf(
+                'Vector [%s] queued for deletion.%s',
+                $this->argument('id'),
+                isset($result['mutationId']) ? ' Mutation: '.$result['mutationId'] : ''
+            ));
+
+            return self::SUCCESS;
+        } catch (Throwable $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
         }
-
-        $this->error("❌ Error: " . $response->body());
-        return Command::FAILURE;
     }
-} 
+}

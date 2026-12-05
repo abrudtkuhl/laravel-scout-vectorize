@@ -2,47 +2,68 @@
 
 namespace CloudflareVectorize\Console;
 
+use CloudflareVectorize\CloudflareVectorizeClient;
+use CloudflareVectorize\Console\Concerns\ResolvesEmbeddings;
+use CloudflareVectorize\OpenAIEmbedder;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
+use Throwable;
 
 class AddDocumentCommand extends Command
 {
-    protected $signature = 'vectorize:doc:add 
-                            {id : Document ID} 
-                            {--embedding= : Comma-separated float values} 
-                            {--meta= : JSON metadata (optional)}';
+    use ResolvesEmbeddings;
 
-    protected $description = 'Add a document to a Cloudflare Vectorize index using the API';
+    protected $signature = 'vectorize:doc:add
+                            {id : The vector ID}
+                            {--text= : Text to embed with OpenAI}
+                            {--embedding= : Comma-separated vector values}
+                            {--meta= : JSON metadata}
+                            {--index= : The Vectorize index name}';
+
+    protected $description = 'Add or update a vector in the Cloudflare Vectorize index';
+
+    public function __construct(
+        protected CloudflareVectorizeClient $client,
+        protected OpenAIEmbedder $embedder
+    ) {
+        parent::__construct();
+    }
 
     public function handle(): int
     {
-        $accountId = env('CLOUDFLARE_ACCOUNT_ID');
-        $token = env('CLOUDFLARE_API_TOKEN');
-        $index = env('VECTORIZE_INDEX');
+        try {
+            $embedding = $this->resolveEmbedding(
+                $this->embedder,
+                $this->option('embedding'),
+                $this->option('text')
+            );
 
-        if (!$accountId || !$token || !$index) {
-            $this->error('Missing CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN or VECTORIZE_INDEX in .env');
-            return Command::FAILURE;
+            if ($embedding === null) {
+                $this->error('Provide either --text or --embedding.');
+
+                return self::FAILURE;
+            }
+
+            $client = $this->option('index')
+                ? $this->client->forIndex((string) $this->option('index'))
+                : $this->client;
+
+            $result = $client->upsertVector(
+                (string) $this->argument('id'),
+                $embedding,
+                $this->decodeJsonOption($this->option('meta'), 'meta')
+            );
+
+            $this->info(sprintf(
+                'Vector [%s] queued for upsert.%s',
+                $this->argument('id'),
+                isset($result['mutationId']) ? ' Mutation: '.$result['mutationId'] : ''
+            ));
+
+            return self::SUCCESS;
+        } catch (Throwable $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
         }
-
-        $id = $this->argument('id');
-        $embedding = array_map('floatval', explode(',', $this->option('embedding')));
-        $metadata = $this->option('meta') ? json_decode($this->option('meta'), true) : [];
-
-        $response = Http::withToken($token)->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/vectorize/indexes/{$index}/documents", [
-            'documents' => [[
-                'id' => $id,
-                'embedding' => $embedding,
-                'metadata' => $metadata
-            ]]
-        ]);
-
-        if ($response->successful()) {
-            $this->info("✅ Document $id added.");
-            return Command::SUCCESS;
-        }
-
-        $this->error("❌ Error: " . $response->body());
-        return Command::FAILURE;
     }
-} 
+}
